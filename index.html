@@ -1,10 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Recent Activities</title>
+</head>
+<body style="margin: 0; padding: 12px; background: transparent;">
+
+<div id="hc-activity-widget" style="font-family: system-ui, -apple-system, sans-serif; max-width: 720px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; background: #ffffff; color: #0f172a;">
+  <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
+    <h2 style="margin: 0; font-size: 1.25rem; font-weight: 600;">Recent Activities</h2>
+    <span id="hc-updated" style="font-size: 0.8rem; color: #64748b;">Loading…</span>
+  </div>
+
+  <!-- Summary Cards -->
+  <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px;">
+    <div style="background: #f8fafc; border-radius: 8px; padding: 12px; text-align: center;">
+      <div style="font-size: 0.75rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em;">Workouts</div>
+      <div id="hc-total-count" style="font-size: 1.4rem; font-weight: 700; margin-top: 4px;">—</div>
+    </div>
+    <div style="background: #f8fafc; border-radius: 8px; padding: 12px; text-align: center;">
+      <div style="font-size: 0.75rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em;">Distance</div>
+      <div id="hc-total-dist" style="font-size: 1.4rem; font-weight: 700; margin-top: 4px;">—</div>
+    </div>
+    <div style="background: #f8fafc; border-radius: 8px; padding: 12px; text-align: center;">
+      <div style="font-size: 0.75rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em;">Calories</div>
+      <div id="hc-total-cal" style="font-size: 1.4rem; font-weight: 700; margin-top: 4px;">—</div>
+    </div>
+  </div>
+
+  <!-- Activities Table -->
+  <div style="overflow-x: auto;">
+    <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+      <thead>
+        <tr style="border-bottom: 2px solid #e2e8f0; text-align: left; color: #475569;">
+          <th style="padding: 8px 6px;">Date</th>
+          <th style="padding: 8px 6px;">Activity</th>
+          <th style="padding: 8px 6px; text-align: right;">Distance</th>
+          <th style="padding: 8px 6px; text-align: right;">Duration</th>
+          <th style="padding: 8px 6px; text-align: right;">Calories</th>
+        </tr>
+      </thead>
+      <tbody id="hc-rows">
+        <tr>
+          <td colspan="5" style="padding: 16px 6px; text-align: center; color: #64748b;">Loading activities…</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
 <script>
   (async function () {
-    const OWNER = "suhasjog";
-    const REPO = "healthsync";
-    const BRANCH = "main";
-    // Matches files like activities-dec-2026.json or activities-2026-12.json
-    const FILE_PATTERN = /^activities-.*\.json$/i;
+    // This points directly to the JSON file in the same folder as index.html
+    const DATA_URL = "./activities-dec-2026.json";
 
     const updatedEl = document.getElementById("hc-updated");
     const countEl = document.getElementById("hc-total-count");
@@ -12,53 +61,17 @@
     const calEl = document.getElementById("hc-total-cal");
     const rowsEl = document.getElementById("hc-rows");
 
-    const MONTH_MAP = {
-      jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
-      jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
-    };
-
-    function parseFileDate(name) {
-      // Matches activities-dec-2026.json
-      let m = name.match(/activities-([a-z]{3})-(\d{4})\.json$/i);
-      if (m && m[1].toLowerCase() in MONTH_MAP) {
-        return new Date(Number(m[2]), MONTH_MAP[m[1].toLowerCase()], 1).getTime();
-      }
-      // Matches activities-2026-12.json
-      m = name.match(/activities-(\d{4})-(\d{2})\.json$/i);
-      if (m) {
-        return new Date(Number(m[1]), Number(m[2]) - 1, 1).getTime();
-      }
-      return 0;
-    }
-
     try {
-      // 1. List repo root files via GitHub API
-      const listRes = await fetch(
-        `https://api.github.com/repos/${OWNER}/${REPO}/contents?ref=${BRANCH}`,
-        { cache: "no-store" }
-      );
-      if (!listRes.ok) throw new Error(`GitHub API HTTP ${listRes.status}`);
-      const files = await listRes.json();
-
-      // 2. Filter for activities-*.json and pick the newest
-      const matches = files
-        .filter((f) => f.type === "file" && FILE_PATTERN.test(f.name))
-        .sort((a, b) => parseFileDate(b.name) - parseFileDate(a.name) || b.name.localeCompare(a.name));
-
-      if (!matches.length) throw new Error("No activities-*.json file found in repo.");
-      const latestFile = matches[0];
-
-      // 3. Fetch the newest JSON file
-      const res = await fetch(latestFile.download_url, { cache: "no-store" });
+      const res = await fetch(DATA_URL, { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const activities = Array.isArray(data.activities) ? data.activities : [];
 
       if (data.updatedAt) {
         const dt = new Date(data.updatedAt);
-        updatedEl.textContent = `${latestFile.name} • Updated ${dt.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
+        updatedEl.textContent = `Updated ${dt.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
       } else {
-        updatedEl.textContent = latestFile.name;
+        updatedEl.textContent = "";
       }
 
       const totalDist = activities.reduce((sum, a) => sum + (Number(a.distanceMi) || 0), 0);
@@ -84,7 +97,10 @@
       `).join("");
     } catch (err) {
       updatedEl.textContent = "Failed to load";
-      rowsEl.innerHTML = `<tr><td colspan="5" style="padding: 16px 6px; text-align: center; color: #b91c1c;">Could not load activity data (${err.message}). If the repo is private, use Option 2 with GitHub Pages or make the repo public.</td></tr>`;
+      rowsEl.innerHTML = `<tr><td colspan="5" style="padding: 16px 6px; text-align: center; color: #b91c1c;">Could not load activity data (${err.message}).</td></tr>`;
     }
   })();
 </script>
+
+</body>
+</html>
