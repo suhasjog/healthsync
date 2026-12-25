@@ -1,4 +1,3 @@
-import io
 import json
 import os
 import tempfile
@@ -24,8 +23,13 @@ def get_drive_service():
 
 
 def download_latest_zip(service, folder_id: str, dest_path: str) -> str:
+    clean_id = (folder_id or "").strip()
+    if not clean_id:
+        raise RuntimeError("HC_DRIVE_FOLDER_ID is empty after stripping whitespace")
+
+    escaped_id = clean_id.replace("'", "\\'")
     query = (
-        f"'{folder_id}' in parents and mimeType = 'application/zip' and trashed = false"
+        f"'{escaped_id}' in parents and mimeType = 'application/zip' and trashed = false"
     )
     res = (
         service.files()
@@ -34,6 +38,8 @@ def download_latest_zip(service, folder_id: str, dest_path: str) -> str:
             orderBy="modifiedTime desc",
             pageSize=1,
             fields="files(id, name, modifiedTime)",
+            supportsAllDrives=True,
+            includeItemsFromAllDrives=True,
         )
         .execute()
     )
@@ -42,7 +48,7 @@ def download_latest_zip(service, folder_id: str, dest_path: str) -> str:
         raise RuntimeError("No ZIP backup found in the specified Google Drive folder")
 
     target = files[0]
-    request = service.files().get_media(fileId=target["id"])
+    request = service.files().get_media(fileId=target["id"], supportsAllDrives=True)
     with open(dest_path, "wb") as fh:
         downloader = MediaIoBaseDownload(fh, request)
         done = False
@@ -64,7 +70,8 @@ def parse_archive_entries(zip_path: str) -> list[dict]:
                 continue
             try:
                 data = json.loads(zf.read(name).decode("utf-8"))
-            except Exception:
+            except Exception as exc:
+                print(f"Skipping unreadable JSON entry {name}: {exc}")
                 continue
 
             rows = data if isinstance(data, list) else data.get("records", [])
@@ -75,6 +82,7 @@ def parse_archive_entries(zip_path: str) -> list[dict]:
                 start = str(row.get("startTime") or row.get("start_time") or "")
                 if not start.startswith("2026-12"):
                     continue
+
                 dist_m = row.get("distanceMeters") or row.get("distance_meters")
                 kcal = row.get("energyKcal") or row.get("calories")
                 activities.append(
@@ -82,16 +90,22 @@ def parse_archive_entries(zip_path: str) -> list[dict]:
                         "date": start[:10],
                         "name": row.get("title") or row.get("exerciseType") or "Activity",
                         "url": None,
-                        "distanceMi": round(float(dist_m) / 1609.344, 2)
-                        if isinstance(dist_m, (int, float))
-                        else None,
+                        "distanceMi": (
+                            round(float(dist_m) / 1609.344, 2)
+                            if isinstance(dist_m, (int, float))
+                            else None
+                        ),
                         "duration": row.get("duration") or "—",
-                        "calories": round(float(kcal))
-                        if isinstance(kcal, (int, float))
-                        else None,
-                        "caloriesSource": "health_connect"
-                        if isinstance(kcal, (int, float))
-                        else None,
+                        "calories": (
+                            round(float(kcal))
+                            if isinstance(kcal, (int, float))
+                            else None
+                        ),
+                        "caloriesSource": (
+                            "health_connect"
+                            if isinstance(kcal, (int, float))
+                            else None
+                        ),
                     }
                 )
 
@@ -99,12 +113,11 @@ def parse_archive_entries(zip_path: str) -> list[dict]:
 
 
 def main():
-    folder_id = os.environ.get("HC_DRIVE_FOLDER_ID")
+    folder_id = (os.environ.get("HC_DRIVE_FOLDER_ID") or "").strip()
     if not folder_id:
-        raise RuntimeError("Missing HC_DRIVE_FOLDER_ID secret")
+        raise RuntimeError("Missing or empty HC_DRIVE_FOLDER_ID secret")
 
     service = get_drive_service()
-
     with tempfile.TemporaryDirectory() as tmp:
         zip_path = os.path.join(tmp, "HealthConnect.zip")
         modified_time = download_latest_zip(service, folder_id, zip_path)
@@ -125,7 +138,6 @@ def main():
         "sourceLabel": "Health Connect Google Drive ZIP",
         "activities": parsed,
     }
-
     with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2)
         f.write("\n")
