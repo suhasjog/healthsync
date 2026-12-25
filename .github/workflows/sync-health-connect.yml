@@ -1,0 +1,42 @@
+name: Sync Health Connect JSON
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # Daily at 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Drive API dependencies
+        run: pip install google-api-python-client google-auth
+
+      - name: Fetch Health Connect ZIP and build JSON
+        env:
+          GCP_SA_JSON: ${{ secrets.GCP_SA_JSON }}
+          DRIVE_FOLDER_ID: ${{ secrets.HC_DRIVE_FOLDER_ID }}
+        run: python scripts/fetch_and_parse.py
+
+      - name: Commit updated JSON if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add activities-dec-2026.json
+          if git diff --staged --quiet; then
+            echo "No changes to activities-dec-2026.json"
+          else
+            git commit -m "Sync December 2026 Health Connect activities"
+            git push
+          fi
