@@ -8,8 +8,8 @@ Automatically syncs workout and activity data from Android **Health Connect** (v
 2. **Scheduled / Manual Sync (GitHub Actions):** The workflow in `.github/workflows/` runs `scripts/fetch_and_parse.py` using two repository secrets:
    - `HC_DRIVE_FOLDER_ID`: ID of the Google Drive folder containing the ZIP export.
    - `GCP_SA_JSON`: Google Cloud service account JSON key with read access to that folder.
-3. **Parse SQLite to JSON:** `scripts/fetch_and_parse.py` downloads the newest ZIP from Drive, extracts `health_connect_export.db`, queries `exercise_session_record_table` (along with distance and total calories burned tables), and writes the parsed records to `activities-dec-2026.json`.
-4. **Commit & Display:** The workflow commits any updated JSON file back to `main`, and `index.html` reads that JSON directly to render the summary cards and activity table.
+3. **Parse SQLite to JSON:** `scripts/fetch_and_parse.py` downloads the newest ZIP from Drive, extracts `health_connect_export.db`, queries `exercise_session_record_table` (along with distance and total calories burned tables) using Python's built-in `sqlite3` module, sorts all valid sessions newest-first (no hardcoded month filter), and writes the parsed records to `activities-dec-2026.json`.
+4. **Commit & Display:** The workflow commits any updated JSON file back to `main`, and `index.html` reads `./activities-dec-2026.json` directly to render the summary cards and activity table.
 
 ## How to Export Data from Health Connect
 
@@ -25,7 +25,7 @@ Android's built-in Health Connect export always produces a `.zip` file containin
 
 - `.github/workflows/` — GitHub Actions workflow that fetches, parses, and commits updated activity JSON.
 - `scripts/fetch_and_parse.py` — Downloads the latest Health Connect ZIP from Google Drive and parses `health_connect_export.db` with `sqlite3`.
-- `activities-dec-2026.json` — Parsed activity output consumed by the widget.
+- `activities-dec-2026.json` — Parsed activity output consumed by the widget (contains all parsed sessions sorted newest-first).
 - `index.html` — Standalone HTML/JS widget displaying workouts, distance, duration, and calories.
 
 ## Required GitHub Secrets
@@ -39,7 +39,7 @@ Add these under **Settings → Secrets and variables → Actions → Repository 
 
 ## Embedding the Widget
 
-Once GitHub Pages is enabled (**Settings → Pages → Deploy from a branch → `main` / `(root)`**), embed the live widget on another site with:
+Once GitHub Pages is enabled (**Settings → Pages → Deploy from a branch → `main` / `(root)`**; note that GitHub Free requires the repo to be public), embed the live widget on another site with:
 
 ```html
 <iframe
