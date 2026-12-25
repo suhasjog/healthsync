@@ -1,0 +1,90 @@
+<script>
+  (async function () {
+    const OWNER = "suhasjog";
+    const REPO = "healthsync";
+    const BRANCH = "main";
+    // Matches files like activities-dec-2026.json or activities-2026-12.json
+    const FILE_PATTERN = /^activities-.*\.json$/i;
+
+    const updatedEl = document.getElementById("hc-updated");
+    const countEl = document.getElementById("hc-total-count");
+    const distEl = document.getElementById("hc-total-dist");
+    const calEl = document.getElementById("hc-total-cal");
+    const rowsEl = document.getElementById("hc-rows");
+
+    const MONTH_MAP = {
+      jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+      jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
+    };
+
+    function parseFileDate(name) {
+      // Matches activities-dec-2026.json
+      let m = name.match(/activities-([a-z]{3})-(\d{4})\.json$/i);
+      if (m && m[1].toLowerCase() in MONTH_MAP) {
+        return new Date(Number(m[2]), MONTH_MAP[m[1].toLowerCase()], 1).getTime();
+      }
+      // Matches activities-2026-12.json
+      m = name.match(/activities-(\d{4})-(\d{2})\.json$/i);
+      if (m) {
+        return new Date(Number(m[1]), Number(m[2]) - 1, 1).getTime();
+      }
+      return 0;
+    }
+
+    try {
+      // 1. List repo root files via GitHub API
+      const listRes = await fetch(
+        `https://api.github.com/repos/${OWNER}/${REPO}/contents?ref=${BRANCH}`,
+        { cache: "no-store" }
+      );
+      if (!listRes.ok) throw new Error(`GitHub API HTTP ${listRes.status}`);
+      const files = await listRes.json();
+
+      // 2. Filter for activities-*.json and pick the newest
+      const matches = files
+        .filter((f) => f.type === "file" && FILE_PATTERN.test(f.name))
+        .sort((a, b) => parseFileDate(b.name) - parseFileDate(a.name) || b.name.localeCompare(a.name));
+
+      if (!matches.length) throw new Error("No activities-*.json file found in repo.");
+      const latestFile = matches[0];
+
+      // 3. Fetch the newest JSON file
+      const res = await fetch(latestFile.download_url, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const activities = Array.isArray(data.activities) ? data.activities : [];
+
+      if (data.updatedAt) {
+        const dt = new Date(data.updatedAt);
+        updatedEl.textContent = `${latestFile.name} • Updated ${dt.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
+      } else {
+        updatedEl.textContent = latestFile.name;
+      }
+
+      const totalDist = activities.reduce((sum, a) => sum + (Number(a.distanceMi) || 0), 0);
+      const totalCal = activities.reduce((sum, a) => sum + (Number(a.calories) || 0), 0);
+
+      countEl.textContent = activities.length;
+      distEl.textContent = `${totalDist.toFixed(1)} mi`;
+      calEl.textContent = totalCal.toLocaleString();
+
+      if (!activities.length) {
+        rowsEl.innerHTML = `<tr><td colspan="5" style="padding: 16px 6px; text-align: center; color: #64748b;">No activities found.</td></tr>`;
+        return;
+      }
+
+      rowsEl.innerHTML = activities.map((a) => `
+        <tr style="border-bottom: 1px solid #f1f5f9;">
+          <td style="padding: 10px 6px; white-space: nowrap; color: #475569;">${a.date || "—"}</td>
+          <td style="padding: 10px 6px; font-weight: 500;">${a.name || "Activity"}</td>
+          <td style="padding: 10px 6px; text-align: right; white-space: nowrap;">${a.distanceMi != null ? `${a.distanceMi.toFixed(2)} mi` : "—"}</td>
+          <td style="padding: 10px 6px; text-align: right; white-space: nowrap;">${a.duration || "—"}</td>
+          <td style="padding: 10px 6px; text-align: right; white-space: nowrap;">${a.calories != null ? `${a.calories} kcal` : "—"}</td>
+        </tr>
+      `).join("");
+    } catch (err) {
+      updatedEl.textContent = "Failed to load";
+      rowsEl.innerHTML = `<tr><td colspan="5" style="padding: 16px 6px; text-align: center; color: #b91c1c;">Could not load activity data (${err.message}). If the repo is private, use Option 2 with GitHub Pages or make the repo public.</td></tr>`;
+    }
+  })();
+</script>
