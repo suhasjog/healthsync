@@ -1,0 +1,69 @@
+{
+  "updatedAt": "2026-12-25T02:31:05.830740+00:00",
+  "sourceFile": "Health Connect.zip",
+  "activities": [
+    {
+      "date": "2026-12-24",
+      "name": "Activity (33)",
+      "url": null,
+      "distanceMi": 10.06,
+      "duration": "1h 55m 41s",
+      "calories": 1330,
+      "caloriesSource": "health_connect"
+    },
+    {
+      "date": "2026-12-20",
+      "name": "Activity (33)",
+      "url": null,
+      "distanceMi": 10.02,
+      "duration": "2h 6m 42s",
+      "calories": 1344,
+      "caloriesSource": "health_connect"
+    },
+    {
+      "date": "2026-12-19",
+      "name": "Activity (21)",
+      "url": null,
+      "distanceMi": 13.34,
+      "duration": "7h 0m 28s",
+      "calories": 2420,
+      "caloriesSource": "health_connect"
+    },
+    {
+      "date": "2026-12-11",
+      "name": "Activity (33)",
+      "url": null,
+      "distanceMi": 6.54,
+      "duration": "1h 9m 29s",
+      "calories": 795,
+      "caloriesSource": "health_connect"
+    },
+    {
+      "date": "2026-12-08",
+      "name": "Activity (33)",
+      "url": null,
+      "distanceMi": 5.07,
+      "duration": "52m 19s",
+      "calories": 649,
+      "caloriesSource": "health_connect"
+    },
+    {
+      "date": "2026-12-06",
+      "name": "Activity (33)",
+      "url": null,
+      "distanceMi": 8.1,
+      "duration": "1h 29m 53s",
+      "calories": 1058,
+      "caloriesSource": "health_connect"
+    },
+    {
+      "date": "2026-11-28",
+      "name": "Activity (33)",
+      "url": null,
+      "distanceMi": 10.33,
+      "duration": "1h 6m 52s",
+      "calories": 811,
+      "caloriesSource": "health_connect"
+    }
+  ]
+}
